@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🅿️ Smart Parking – Đăng Nhập</title>
+  <meta name="description" content="Đăng nhập hệ thống bãi giữ xe thông minh Smart Parking." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Variables ──────────────────────────────── */
+    :root {
+      --bg-base:      #0a0c14;
+      --bg-card:      rgba(255,255,255,0.04);
+      --bg-card-2:    rgba(255,255,255,0.07);
+      --border:       rgba(255,255,255,0.08);
+      --border-glow:  rgba(0,212,255,0.35);
+      --accent:       #00d4ff;
+      --accent-dim:   rgba(0,212,255,0.12);
+      --success:      #00e676;
+      --danger:       #ff5252;
+      --danger-dim:   rgba(255,82,82,0.12);
+      --purple:       #7c4dff;
+      --text-1: #f0f4ff;
+      --text-2: #8899bb;
+      --text-3: #4a5568;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-1);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glow orbs */
+    body::after {
+      content: '';
+      position: fixed;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(0,212,255,0.06) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 0;
+      animation: orb-pulse 6s ease-in-out infinite;
+    }
+    @keyframes orb-pulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      50%       { transform: translate(-50%, -50%) scale(1.15); opacity: 0.6; }
+    }
+
+    /* ── Login Container ────────────────────────── */
+    .login-wrap {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 420px;
+      padding: 20px;
+      animation: slide-up .5s cubic-bezier(.4,0,.2,1);
+    }
+    @keyframes slide-up {
+      from { opacity: 0; transform: translateY(32px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Logo header ────────────────────────────── */
+    .login-logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .logo-icon-lg {
+      width: 72px; height: 72px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      border-radius: 20px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 36px;
+      box-shadow: 0 0 40px rgba(0,212,255,0.35), 0 0 80px rgba(124,77,255,0.15);
+      margin-bottom: 16px;
+      animation: icon-glow 3s ease-in-out infinite;
+    }
+    @keyframes icon-glow {
+      0%, 100% { box-shadow: 0 0 40px rgba(0,212,255,0.35), 0 0 80px rgba(124,77,255,0.15); }
+      50%       { box-shadow: 0 0 60px rgba(0,212,255,0.55), 0 0 100px rgba(124,77,255,0.25); }
+    }
+    .login-logo h1 {
+      font-size: 26px; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+    .login-logo p {
+      font-size: 13px; color: var(--text-2);
+    }
+
+    /* ── Card ───────────────────────────────────── */
+    .login-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 36px 32px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.5),
+                  0 0 0 1px rgba(255,255,255,0.03) inset;
+      transition: border-color .3s;
+    }
+    .login-card:focus-within {
+      border-color: rgba(0,212,255,0.2);
+    }
+
+    .card-title {
+      font-size: 18px; font-weight: 700;
+      color: var(--text-1);
+      margin-bottom: 6px;
+    }
+    .card-sub {
+      font-size: 13px; color: var(--text-2);
+      margin-bottom: 28px;
+    }
+
+    /* ── Form fields ────────────────────────────── */
+    .field {
+      margin-bottom: 18px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px; font-weight: 600;
+      color: var(--text-2);
+      text-transform: uppercase; letter-spacing: .7px;
+      margin-bottom: 8px;
+    }
+    .input-wrap {
+      position: relative;
+    }
+    .input-icon {
+      position: absolute;
+      left: 14px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 16px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.6;
+    }
+    .field input {
+      width: 100%;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px 13px 44px;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      color: var(--text-1);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+    .field input::placeholder { color: var(--text-3); }
+    .field input:focus {
+      border-color: var(--accent);
+      background: rgba(0,212,255,0.05);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+    }
+    .field input#password { font-family: 'JetBrains Mono', monospace; letter-spacing: 2px; }
+    .field input#password::placeholder { font-family: 'Inter', sans-serif; letter-spacing: 0; }
+
+    /* Eye toggle */
+    .eye-btn {
+      position: absolute;
+      right: 12px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--text-3); cursor: pointer;
+      padding: 4px; font-size: 16px;
+      transition: color .2s;
+      line-height: 1;
+    }
+    .eye-btn:hover { color: var(--text-2); }
+
+    /* ── Error message ──────────────────────────── */
+    .error-msg {
+      background: var(--danger-dim);
+      border: 1px solid rgba(255,82,82,0.3);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--danger);
+      margin-bottom: 18px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      animation: shake .4s ease;
+    }
+    .error-msg.show { display: flex; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-8px); }
+      60%       { transform: translateX(8px); }
+    }
+
+    /* ── Submit button ──────────────────────────── */
+    .btn-login {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), #0090cc);
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: 15px; font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      box-shadow: 0 4px 20px rgba(0,212,255,0.35);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin-top: 8px;
+    }
+    .btn-login:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0,212,255,0.5);
+    }
+    .btn-login:active { transform: translateY(0); }
+    .btn-login:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+    /* Loading spinner inside button */
+    .btn-spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Footer hint ────────────────────────────── */
+    .login-footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 12px;
+      color: var(--text-3);
+    }
+    .login-footer kbd {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--text-2);
+    }
+
+    /* ── System version badge ───────────────────── */
+    .version-badge {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 11px;
+      color: var(--text-3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .version-badge::before,
+    .version-badge::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<div class="login-wrap">
+
+  <!-- Logo -->
+  <div class="login-logo">
+    <div class="logo-icon-lg">🅿️</div>
+    <h1>Smart Parking</h1>
+    <p>Hệ thống bãi giữ xe thông minh – YOLOv8n LPR</p>
+  </div>
+
+  <!-- Card -->
+  <div class="login-card">
+    <div class="card-title">Đăng nhập hệ thống</div>
+    <div class="card-sub">Nhập thông tin tài khoản để tiếp tục</div>
+
+    <!-- Error -->
+    <div class="error-msg" id="errorMsg">
+      <span>⚠️</span>
+      <span id="errorText">Tên đăng nhập hoặc mật khẩu không đúng.</span>
+    </div>
+
+    <!-- Form -->
+    <form id="loginForm" onsubmit="handleLogin(event)" autocomplete="off">
+
+      <div class="field">
+        <label for="username">Tên đăng nhập</label>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input
+            type="text"
+            id="username"
+            placeholder="Nhập tên đăng nhập..."
+            autocomplete="username"
+            required
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="password">Mật khẩu</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input
+            type="password"
+            id="password"
+            placeholder="Nhập mật khẩu..."
+            autocomplete="current-password"
+            required
+          />
+          <button type="button" class="eye-btn" id="eyeBtn" onclick="toggleEye()" title="Hiện/ẩn mật khẩu">👁️</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-login" id="loginBtn">
+        <div class="btn-spinner" id="btnSpinner"></div>
+        <span id="btnText">🔓 Đăng Nhập</span>
+      </button>
+
+    </form>
+  </div>
+
+  <!-- Footer hint -->
+  <div class="login-footer">
+    Nhấn <kbd>Enter</kbd> để đăng nhập nhanh
+  </div>
+
+  <div class="version-badge">Smart Parking v2.0 · YOLOv8n</div>
+
+</div>
+
+<script>
+  // ── Tài khoản được phép (hardcoded) ──────────────
+  const ACCOUNTS = [
+    { username: 'admin',    password: 'admin123' },
+    { username: 'parking',  password: 'parking2024' },
+  ];
+
+  // ── Nếu đã đăng nhập thì chuyển thẳng vào trang chính ──
+  if (sessionStorage.getItem('sp_auth') === '1') {
+    window.location.replace('index.html');
+  }
+
+  function handleLogin(e) {
+    e.preventDefault();
+    const user = document.getElementById('username').value.trim();
+    const pass = document.getElementById('password').value;
+
+    // Show loading
+    const btn     = document.getElementById('loginBtn');
+    const spinner = document.getElementById('btnSpinner');
+    const btnText = document.getElementById('btnText');
+    btn.disabled    = true;
+    spinner.style.display = 'block';
+    btnText.textContent   = 'Đang xác thực...';
+    hideError();
+
+    // Giả lập delay xác thực 600ms
+    setTimeout(() => {
+      const match = ACCOUNTS.find(a => a.username === user && a.password === pass);
+      if (match) {
+        sessionStorage.setItem('sp_auth', '1');
+        sessionStorage.setItem('sp_user', user);
+        btnText.textContent = '✅ Thành công! Đang chuyển hướng...';
+        setTimeout(() => {
+          window.location.replace('index.html');
+        }, 400);
+      } else {
+        showError('Tên đăng nhập hoặc mật khẩu không đúng.');
+        btn.disabled = false;
+        spinner.style.display = 'none';
+        btnText.textContent   = '🔓 Đăng Nhập';
+        // Rung input
+        document.getElementById('password').value = '';
+        document.getElementById('password').focus();
+      }
+    }, 600);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorMsg');
+    document.getElementById('errorText').textContent = msg;
+    el.classList.add('show');
+  }
+  function hideError() {
+    document.getElementById('errorMsg').classList.remove('show');
+  }
+
+  function toggleEye() {
+    const inp = document.getElementById('password');
+    const btn = document.getElementById('eyeBtn');
+    if (inp.type === 'password') {
+      inp.type = 'text';
+      inp.style.letterSpacing = '0';
+      btn.textContent = '🙈';
+    } else {
+      inp.type = 'password';
+      inp.style.letterSpacing = '2px';
+      btn.textContent = '👁️';
+    }
+  }
+
+  // Clear error khi gõ
+  document.getElementById('username').addEventListener('input', hideError);
+  document.getElementById('password').addEventListener('input', hideError);
+</script>
+
+</body>
+</html>

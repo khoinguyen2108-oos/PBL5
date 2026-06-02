@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>&#x1F17F;&#xFE0F; Smart Parking &#8211; Bai Giu Xe Thong Minh</title>
+  <meta name="description" content="He thong bai giu xe thong minh voi nhan dien bien so xe tu dong." />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    if (sessionStorage.getItem('sp_auth') !== '1') {
+      window.location.replace('login.html');
+    }
+  </script>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-logo">
+    <div class="logo-icon">&#x1F17F;&#xFE0F;</div>
+    <div class="logo-text">
+      <h1>Smart Parking</h1>
+      <p>Bai Giu Xe Thong Minh &#8211; Nhan Dien Bien So Tu Dong</p>
+    </div>
+  </div>
+  <div class="header-stats">
+    <div class="stat-pill">
+      <div class="connection-dot"></div>
+      <span>Server</span>
+      <strong id="serverStatus">Dang ket noi...</strong>
+    </div>
+    <div class="stat-pill">&#x1F697; <span>Hom nay:</span> <strong id="statTotal">0</strong> xe</div>
+    <div class="stat-pill">&#x1F3E0; <span>Trong bai:</span> <strong id="statInside">0</strong> xe</div>
+    <div class="stat-pill">&#x1F4B0; <span>Doanh thu:</span> <strong id="statRevenue">0 &#8363;</strong></div>
+    <!-- Capacity pills -->
+    <div class="stat-pill" title="Cho xe may con lai">
+      &#x1F6F5; <span>Xe may:</span> <strong id="capMoto" style="color:var(--success)">5/5</strong>
+    </div>
+    <div class="stat-pill" title="Cho o to con lai">
+      &#x1F697; <span>O to:</span> <strong id="capCar" style="color:var(--success)">5/5</strong>
+    </div>
+    <div class="stat-pill" id="userPill" style="border-color:rgba(0,212,255,0.2);cursor:default">
+      &#x1F464; <span id="userLabel">admin</span>
+    </div>
+    <button onclick="logout()" style="
+      background:rgba(255,82,82,0.12); border:1px solid rgba(255,82,82,0.3);
+      color:#ff5252; border-radius:50px; padding:6px 14px; font-size:12px;
+      font-weight:600; cursor:pointer; font-family:inherit;
+      transition:all .2s; display:flex; align-items:center; gap:6px;
+    " onmouseover="this.style.background='rgba(255,82,82,0.22)'" onmouseout="this.style.background='rgba(255,82,82,0.12)'">
+      &#x1F6AA; Dang xuat
+    </button>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<main class="main-layout">
+
+  <!-- COT 1: CAMERA -->
+  <div class="col-camera">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#x1F4F7; Camera Nhan Dien</div>
+        <div id="autoScanBadge" class="badge badge-blue" style="display:none">&#x26A1; Auto Scan 5s</div>
+      </div>
+      <div class="card-body">
+
+        <!-- Camera feed - only -->
+        <div class="camera-wrap">
+          <video id="videoFeed" autoplay muted playsinline></video>
+          <div class="camera-overlay" id="scanOverlay">
+            <div class="scan-frame">
+              <div class="scan-corner tl"></div>
+              <div class="scan-corner tr"></div>
+              <div class="scan-corner bl"></div>
+              <div class="scan-corner br"></div>
+            </div>
+          </div>
+          <div class="camera-badge" id="cameraBadge">&#x1F534; LIVE</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="cam-controls" style="margin-top:14px">
+          <button class="btn btn-primary btn-full" id="btnCapture" onclick="captureAndSend()" disabled>
+            &#x1F4F8; Quet Bien So
+          </button>
+
+          <!-- Vehicle type -->
+          <div style="grid-column:1/-1; display:flex; gap:8px; align-items:center; margin-top:4px">
+            <span style="font-size:12px; color:var(--text-2); white-space:nowrap">Loai xe:</span>
+            <select id="vehicleType" style="flex:1; background:var(--bg-card-2); border:1px solid var(--border); color:var(--text-1); border-radius:8px; padding:8px 12px; font-family:inherit; font-size:13px; outline:none;">
+              <option value="motorbike">&#x1F6F5;&#xFE0F; Xe may (5.000 &#8363;/luot)</option>
+              <option value="car">&#x1F697; O to (10.000 &#8363;/luot)</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- COT 2: KET QUA + CONG -->
+  <div class="col-result">
+
+    <!-- Cong -->
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-header">
+        <div class="card-title">&#x1F6A7; Trang Thai Cong</div>
+        <div id="gateStateBadge" class="badge badge-red">DONG</div>
+      </div>
+      <div class="card-body">
+        <div class="gate-visual">
+          <div class="gate-road"></div>
+          <div class="gate-post left"></div>
+          <div class="gate-post right"></div>
+          <div class="gate-arm" id="gateArm"></div>
+          <div class="gate-light" id="gateLight">&#x1F534;</div>
+          <div class="gate-status-label" id="gateLabel">DONG</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-success" style="flex:1" onclick="manualGate('open')">&#x1F513; Mo Thu Cong</button>
+          <button class="btn btn-outline" style="flex:1" onclick="manualGate('close')">&#x1F512; Dong</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ket qua nhan dien -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#x1F50D; Ket Qua Nhan Dien</div>
+        <div id="elapsedBadge" class="badge badge-blue" style="display:none">0ms</div>
+      </div>
+      <div class="card-body">
+        <div class="result-box" id="resultBox">
+          <div class="result-placeholder">
+            <span>&#x1F4F7;</span>
+            Dang cho quet bien so tu dong...
+          </div>
+        </div>
+
+        <!-- Confidence bar -->
+        <div id="confSection" style="display:none; margin-top:12px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-size:12px; color:var(--text-2)">Do tin cay OCR</span>
+            <span style="font-size:12px; font-weight:600; color:var(--text-1)" id="confValue">0%</span>
+          </div>
+          <div style="background:var(--bg-card-2); border-radius:4px; height:6px; overflow:hidden">
+            <div id="confBar" style="height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--success)); border-radius:4px; transition:width .6s"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- COT 3: LICH SU + DOANH THU -->
+  <div class="col-history">
+    <div class="card" style="height:100%">
+      <div class="card-header">
+        <div class="card-title">&#x1F4CB; Lich Su &amp; Doanh Thu</div>
+        <div class="inside-count-badge" id="insideBadge">0 trong bai</div>
+      </div>
+      <div class="card-body" style="padding-top:12px">
+
+        <!-- Doanh thu hom nay -->
+        <div class="revenue-bar">
+          <div>
+            <div class="revenue-label">&#x1F4B0; Doanh thu hom nay</div>
+          </div>
+          <div class="revenue-value" id="revenueDisplay">0 &#8363;</div>
+        </div>
+
+        <!-- Tab: Lich su / Doanh thu theo ngay -->
+        <div class="mode-toggle" style="margin-bottom:12px">
+          <button class="mode-btn active" id="tabAll"     onclick="switchTab('all')">&#x1F4CB; Tat Ca</button>
+          <button class="mode-btn"        id="tabInside"  onclick="switchTab('inside')">&#x1F3E0; Trong Bai</button>
+          <button class="mode-btn"        id="tabRevenue" onclick="switchTab('revenue')">&#x1F4C5; Doanh Thu</button>
+        </div>
+
+        <!-- Nut xoa lich su (chi hien o tab All) -->
+        <div id="clearHistoryBtn" style="margin-bottom:10px">
+          <button onclick="clearHistory()" style="
+            width:100%; padding:8px; border-radius:8px; font-size:12px;
+            background:rgba(255,82,82,0.08); border:1px solid rgba(255,82,82,0.25);
+            color:#ff5252; cursor:pointer; font-family:inherit; font-weight:600;
+            transition:all .2s;
+          " onmouseover="this.style.background='rgba(255,82,82,0.15)'" onmouseout="this.style.background='rgba(255,82,82,0.08)'">
+            &#x1F5D1;&#xFE0F; Xoa Toan Bo Lich Su
+          </button>
+        </div>
+
+        <!-- Danh sach -->
+        <div class="history-list" id="historyList">
+          <div class="history-empty">
+            <span>&#x1F4ED;</span>Chua co xe nao...
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- INVOICE MODAL -->
+<div class="modal-overlay hidden" id="invoiceModal" onclick="closeInvoice(event)">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="invoice-header">
+      <span class="invoice-icon">&#x1F9FE;</span>
+      <div class="invoice-title">Hoa Don Giu Xe</div>
+      <div class="invoice-subtitle" id="invoiceSubtitle">Bai Giu Xe Thong Minh</div>
+    </div>
+
+    <div class="invoice-plate" id="invoicePlate">51A-12345</div>
+
+    <div class="invoice-rows">
+      <div class="invoice-row"><span class="label">&#x1F697; Loai xe</span>     <span class="value" id="invVehicle">Xe may</span></div>
+      <div class="invoice-row"><span class="label">&#x2B06;&#xFE0F; Gio vao</span>    <span class="value" id="invEntry">--:--</span></div>
+      <div class="invoice-row"><span class="label">&#x2B07;&#xFE0F; Gio ra</span>     <span class="value" id="invExit">--:--</span></div>
+      <div class="invoice-row"><span class="label">&#x23F1;&#xFE0F; Thoi gian gui</span><span class="value" id="invDuration">0 phut</span></div>
+      <div class="invoice-row"><span class="label">&#x1F3AB; Hinh thuc tinh</span><span class="value" id="invHours">1 luot</span></div>
+    </div>
+
+    <div class="invoice-breakdown" id="breakdownSection">
+      <div class="breakdown-title">&#x1F4CA; Chi tiet phi</div>
+      <div id="breakdownRows"></div>
+    </div>
+
+    <div class="invoice-total">
+      <div class="label">&#x1F4B3; TONG PHI</div>
+      <div class="amount" id="invTotal">0 &#8363;</div>
+    </div>
+
+    <div id="invNote" style="font-size:12px; color:var(--warning); text-align:center; margin-bottom:16px; display:none"></div>
+
+    <div style="display:flex; gap:10px;">
+      <button class="btn btn-outline" style="flex:1" onclick="closeInvoice()">&#x2715; Dong</button>
+      <button class="btn btn-primary" style="flex:1" onclick="printInvoice()">&#x1F5A8;&#xFE0F; In Hoa Don</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

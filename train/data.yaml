@@ -1,0 +1,18 @@
+# ============================================================
+# data.yaml – Cấu hình dataset cho YOLOv8 training
+# Biển số xe Việt Nam
+# ============================================================
+
+# Đường dẫn tuyệt đối tới thư mục dataset
+path: C:/Users/PC/Desktop/PBL/DataSet
+
+# Thư mục ảnh train/val (sẽ được tạo tự động bởi prepare_dataset.py)
+train: images/train
+val:   images/val
+
+# Số class
+nc: 1
+
+# Tên class
+names:
+  0: license_plate
