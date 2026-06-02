@@ -31,7 +31,7 @@
     </div>
     <div class="stat-pill">&#x1F697; <span>Hom nay:</span> <strong id="statTotal">0</strong> xe</div>
     <div class="stat-pill">&#x1F3E0; <span>Trong bai:</span> <strong id="statInside">0</strong> xe</div>
-    <div class="stat-pill">&#x1F4B0; <span>Doanh thu:</span> <strong id="statRevenue">0 &#8363;</strong></div>
+    <div class="stat-pill">&#x1F4B0; <span>Hom nay:</span> <strong id="statRevenue">0 &#8363;</strong></div>
     <!-- Capacity pills -->
     <div class="stat-pill" title="Cho xe may con lai">
       &#x1F6F5; <span>Xe may:</span> <strong id="capMoto" style="color:var(--success)">5/5</strong>
@@ -65,7 +65,7 @@
       </div>
       <div class="card-body">
 
-        <!-- Camera feed - only -->
+        <!-- Camera feed -->
         <div class="camera-wrap">
           <video id="videoFeed" autoplay muted playsinline></video>
           <div class="camera-overlay" id="scanOverlay">
@@ -86,12 +86,24 @@
           </button>
 
           <!-- Vehicle type -->
-          <div style="grid-column:1/-1; display:flex; gap:8px; align-items:center; margin-top:4px">
+          <div style="grid-column:1/-1; display:flex; gap:8px; align-items:center; margin-top:8px">
             <span style="font-size:12px; color:var(--text-2); white-space:nowrap">Loai xe:</span>
             <select id="vehicleType" style="flex:1; background:var(--bg-card-2); border:1px solid var(--border); color:var(--text-1); border-radius:8px; padding:8px 12px; font-family:inherit; font-size:13px; outline:none;">
               <option value="motorbike">&#x1F6F5;&#xFE0F; Xe may (5.000 &#8363;/luot)</option>
               <option value="car">&#x1F697; O to (10.000 &#8363;/luot)</option>
             </select>
+          </div>
+
+          <!-- Auto scan toggle -->
+          <div style="grid-column:1/-1; margin-top:4px;">
+            <button onclick="toggleAutoScan()" style="
+              width:100%; padding:8px; border-radius:8px; font-size:12px;
+              background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.2);
+              color:var(--accent); cursor:pointer; font-family:inherit; font-weight:600;
+              transition:all .2s;
+            " onmouseover="this.style.background='rgba(0,212,255,0.15)'" onmouseout="this.style.background='rgba(0,212,255,0.08)'">
+              &#x23F1; Bat/Tat Tu Dong Quet
+            </button>
           </div>
         </div>
 
@@ -170,11 +182,11 @@
           <div class="revenue-value" id="revenueDisplay">0 &#8363;</div>
         </div>
 
-        <!-- Tab: Lich su / Doanh thu theo ngay -->
+        <!-- Tab: Lich su / Trong bai / Doanh thu theo ngay -->
         <div class="mode-toggle" style="margin-bottom:12px">
           <button class="mode-btn active" id="tabAll"     onclick="switchTab('all')">&#x1F4CB; Tat Ca</button>
           <button class="mode-btn"        id="tabInside"  onclick="switchTab('inside')">&#x1F3E0; Trong Bai</button>
-          <button class="mode-btn"        id="tabRevenue" onclick="switchTab('revenue')">&#x1F4C5; Doanh Thu</button>
+          <button class="mode-btn"        id="tabRevenue" onclick="switchTab('revenue')">&#x1F4C5; Tung Ngay</button>
         </div>
 
         <!-- Nut xoa lich su (chi hien o tab All) -->

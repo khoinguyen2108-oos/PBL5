@@ -1,87 +1,83 @@
-"""
-gate_controller.py – Mô phỏng điều khiển cổng bãi giữ xe.
-"""
 import asyncio
 import time
-from enum import Enum
-from typing import Optional, Callable
+import logging
+import db
+
+logger = logging.getLogger(__name__)
+
+SERIAL_PORT = "COM3"
+BAUD_RATE = 9600
 
 
-class GateState(str, Enum):
-    CLOSED  = "closed"
-    OPENING = "opening"
-    OPEN    = "open"
-    CLOSING = "closing"
+# ======================
+# SERIAL
+# ======================
+class SerialManager:
+    def __init__(self, port, baud):
+        self.port = port
+        self.baud = baud
+        self._ser = None
+        self._lock = asyncio.Lock()
+
+    def connect(self):
+        if self._ser and self._ser.is_open:
+            return True
+
+        try:
+            import serial
+            self._ser = serial.Serial(self.port, self.baud, timeout=1)
+            time.sleep(2)
+            return True
+        except Exception as e:
+            logger.warning(f"Serial error: {e}")
+            self._ser = None
+            return False
+
+    async def send(self, data: bytes):
+        async with self._lock:
+            if not self.connect():
+                logger.info(f"[SIM] {data}")
+                return
+
+            self._ser.write(data)
+            self._ser.flush()
 
 
+_serial = SerialManager(SERIAL_PORT, BAUD_RATE)
+
+
+def get_serial():
+    return _serial
+
+
+# ======================
+# SEND LCD DATA
+# ======================
+async def send_dashboard(plate: str):
+    vehicles = db.get_inside_vehicles()
+
+    car = sum(1 for v in vehicles if v["vehicle_type"] == "car")
+    bike = sum(1 for v in vehicles if v["vehicle_type"] == "motorbike")
+
+    msg = f"DATA:{plate},{car},{bike}\n"
+
+    await get_serial().send(msg.encode())
+
+
+# ======================
+# GATE
+# ======================
 class GateController:
-    """
-    Mô phỏng cổng tự động: CLOSED → OPENING → OPEN → CLOSING → CLOSED.
+    def __init__(self):
+        self.state = "closed"
 
-    Khi nhận diện biển số hợp lệ → mở cổng → tự đóng sau auto_close_sec giây.
-    """
-
-    def __init__(
-        self,
-        auto_close_sec: int = 8,
-        open_duration_ms: int = 1500,
-        on_state_change: Optional[Callable] = None,
-    ):
-        self.state = GateState.CLOSED
-        self.auto_close_sec = auto_close_sec
-        self.open_duration_ms = open_duration_ms
-        self.on_state_change = on_state_change
-        self._close_task: Optional[asyncio.Task] = None
-        self.last_plate: str = ""
-        self.last_open_time: float = 0.0
-
-    def _set_state(self, new_state: GateState):
-        self.state = new_state
-        if self.on_state_change:
-            self.on_state_change(new_state)
-
-    async def open(self, plate: str = ""):
-        """Mở cổng cho xe có biển số `plate`."""
-        if self.state in (GateState.OPENING, GateState.OPEN):
-            # Cổng đang mở → reset timer tự đóng
-            if self._close_task:
-                self._close_task.cancel()
-            self._schedule_close()
-            return
-
-        self.last_plate = plate
-        self.last_open_time = time.time()
-
-        self._set_state(GateState.OPENING)
-        await asyncio.sleep(self.open_duration_ms / 1000)
-        self._set_state(GateState.OPEN)
-
-        self._schedule_close()
-
-    def _schedule_close(self):
-        """Lên lịch tự đóng cổng sau auto_close_sec giây."""
-        loop = asyncio.get_event_loop()
-        self._close_task = loop.create_task(self._auto_close())
-
-    async def _auto_close(self):
-        await asyncio.sleep(self.auto_close_sec)
-        await self.close()
+    async def open(self, plate=""):
+        await get_serial().send(b"1\n")
+        self.state = "open"
 
     async def close(self):
-        """Đóng cổng thủ công."""
-        if self.state == GateState.CLOSED:
-            return
-        self._set_state(GateState.CLOSING)
-        await asyncio.sleep(self.open_duration_ms / 1000)
-        self._set_state(GateState.CLOSED)
-
-    def to_dict(self) -> dict:
-        return {
-            "state":      self.state.value,
-            "last_plate": self.last_plate,
-            "last_open":  self.last_open_time,
-        }
+        await get_serial().send(b"0\n")
+        self.state = "closed"
 
 
-# Singleton gate instance
-gate = GateController(auto_close_sec=8)
+gate = GateController()

@@ -8,6 +8,7 @@
  *   - Animation cổng mở/đóng
  *   - Hiển thị hóa đơn khi xe ra
  *   - Lịch sử xe vào/ra realtime
+ *   - Doanh thu theo từng ngày
  */
 
 'use strict';
@@ -30,10 +31,10 @@ function logout() {
 })();
 
 // ── State ────────────────────────────────────────
-let stream      = null;
-let autoTimer   = null;
-let isAutoScan  = false;
-let currentTab  = 'all';      // 'all' | 'inside' | 'revenue'
+let stream     = null;
+let autoTimer  = null;
+let isAutoScan = false;
+let currentTab = 'all';   // 'all' | 'inside' | 'revenue'
 
 // ── DOM refs ─────────────────────────────────────
 const video          = document.getElementById('videoFeed');
@@ -68,7 +69,7 @@ async function checkServer() {
 }
 
 // ══════════════════════════════════════════════════
-// CAMERA
+// CAMERA (chỉ dùng camera, không upload ảnh)
 // ══════════════════════════════════════════════════
 async function startCamera() {
   try {
@@ -101,77 +102,14 @@ function captureFrame() {
 }
 
 // ══════════════════════════════════════════════════
-// MODE: CAMERA / UPLOAD
-// ══════════════════════════════════════════════════
-function setMode(mode) {
-  currentMode = mode;
-  const isCamera = mode === 'camera';
-  document.getElementById('modeCamera').classList.toggle('active',  isCamera);
-  document.getElementById('modeUpload').classList.toggle('active', !isCamera);
-
-  video.style.display      = isCamera ? 'block' : 'none';
-  previewImg.style.display = isCamera ? 'none'  : 'block';
-  document.getElementById('scanOverlay').style.display = isCamera ? 'flex' : 'none';
-  document.getElementById('uploadLabel').style.display = isCamera ? 'none' : 'flex';
-  document.getElementById('uploadBtns').style.display  = isCamera ? 'none' : 'grid';
-
-  // Hien thi drop hint khi o upload mode
-  const dropHint = document.getElementById('dropHint');
-  if (dropHint) dropHint.style.display = isCamera ? 'none' : 'flex';
-
-  // Dung auto scan khi chuyen sang upload mode
-  if (!isCamera && isAutoScan) _stopAutoScan();
-
-  document.getElementById('btnCapture').style.display = isCamera ? '' : 'none';
-}
-
-function handleUpload(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  _loadAndScanFile(file);
-}
-
-/** Xu ly drag & drop file anh vao khung */
-function handleDrop(event) {
-  event.preventDefault();
-  if (currentMode !== 'upload') return; // chi xu ly khi dang o upload mode
-  const file = event.dataTransfer?.files?.[0];
-  if (!file || !file.type.startsWith('image/')) {
-    showToast('Chi chap nhan file anh!', 'error');
-    return;
-  }
-  _loadAndScanFile(file);
-}
-
-/** D\u00f9ng chung cho c\u1ea3 file input v\u00e0 drag-drop */
-function _loadAndScanFile(file) {
-  uploadedFile = file;
-  const url = URL.createObjectURL(file);
-  previewImg.src = url;
-  document.getElementById('btnUploadScan').disabled = false;
-
-  // Ch\u1edd \u1ea3nh load xong r\u1ed3i t\u1ef1 qu\u00e9t
-  previewImg.onload = () => {
-    showToast('\u1ea2nh \u0111\u00e3 t\u1ea3i, \u0111ang t\u1ef1 \u0111\u1ed9ng qu\u00e9t bi\u1ec3n s\u1ed1...', 'info');
-    uploadAndSend();
-  };
-}
-
-// ══════════════════════════════════════════════════
 // NHẬN DIỆN & GỬI ẢNH → /api/scan
 // ══════════════════════════════════════════════════
-// isScanning: tranh gui nhieu request cung luc
 let isScanning = false;
 
 async function captureAndSend() {
-  if (!stream || isScanning) return; // Bo qua neu dang scan hoac chua co camera
+  if (!stream || isScanning) return;
   const blob = await captureFrame();
   await sendImage(blob);
-}
-
-async function uploadAndSend() {
-  if (!uploadedFile) { showToast('Vui lòng chọn ảnh trước.', 'error'); return; }
-  await sendImage(uploadedFile);
 }
 
 /**
@@ -219,13 +157,12 @@ async function sendImage(imageBlob) {
 
   } catch (err) {
     setResultError('Lỗi kết nối server: ' + err.message);
-    setResultError('Loi ket noi: ' + err.message);
   } finally {
     isScanning = false;
   }
 }
 
-// -- Auto Scan (5 giay/lan) -----------------------
+// -- Auto Scan (5 giây/lần) -----------------------
 const AUTO_SCAN_INTERVAL = 5000;
 
 function _startAutoScan() {
@@ -243,7 +180,6 @@ function _stopAutoScan() {
   clearInterval(autoTimer);
 }
 
-// Giu lai toggleAutoScan de tuong thich voi code cu
 function toggleAutoScan() {
   if (isAutoScan) _stopAutoScan(); else _startAutoScan();
 }
@@ -348,11 +284,9 @@ function showInvoice(plate, invoice) {
     weekday:'long', year:'numeric', month:'long', day:'numeric'
   });
 
-  // Ẩn ghi chú (không còn daily cap)
   const noteEl = document.getElementById('invNote');
   noteEl.style.display = 'none';
 
-  // Breakdown đơn giản: 1 dòng phí lượt
   document.getElementById('breakdownRows').innerHTML = `
     <div class="breakdown-row">
       <span>Phí gửi xe (1 lượt)</span>
@@ -396,7 +330,6 @@ async function fetchStats() {
 }
 
 async function fetchCapacity() {
-  // Lay so xe dang o trong bai theo tung loai de cap nhat capacity display
   try {
     const res  = await fetch(`${API}/api/inside`);
     const data = await res.json();
@@ -417,16 +350,17 @@ async function fetchCapacity() {
 }
 
 async function fetchHistory() {
+  if (currentTab === 'revenue') return; // tab doanh thu xử lý riêng
   try {
-    let data;
+    let items;
     if (currentTab === 'inside') {
       const res = await fetch(`${API}/api/inside`);
-      data = { history: (await res.json()).vehicles };
+      items = (await res.json()).vehicles || [];
     } else {
-      const res = await fetch(`${API}/api/history?limit=60`);
-      data = await res.json();
+      const res = await fetch(`${API}/api/history?limit=100`);
+      items = (await res.json()).history || [];
     }
-    renderHistory(data.history || []);
+    renderHistory(items);
   } catch { /* ignore */ }
 }
 
@@ -436,7 +370,7 @@ function switchTab(tab) {
   document.getElementById('tabInside').classList.toggle('active',  tab === 'inside');
   document.getElementById('tabRevenue').classList.toggle('active', tab === 'revenue');
 
-  // Show/hide clear history button (only on 'all' tab)
+  // Nút xóa lịch sử chỉ hiện ở tab "Tất Cả"
   const clearBtn = document.getElementById('clearHistoryBtn');
   if (clearBtn) clearBtn.style.display = tab === 'all' ? 'block' : 'none';
 
@@ -449,7 +383,7 @@ function switchTab(tab) {
 
 function renderHistory(items) {
   const list = document.getElementById('historyList');
-  if (!items.length) {
+  if (!items || !items.length) {
     list.innerHTML = `<div class="history-empty"><span>📭</span>Chưa có xe nào...</div>`;
     return;
   }
@@ -478,61 +412,114 @@ function renderHistory(items) {
   }).join('');
 }
 
+// ══════════════════════════════════════════════════
+// DOANH THU THEO TỪNG NGÀY
+// ══════════════════════════════════════════════════
 async function fetchDailyRevenue() {
   const list = document.getElementById('historyList');
-  list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-2)">Dang tai...</div>';
+  list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-2)">Đang tải...</div>';
   try {
-    const res  = await fetch(`${API}/api/revenue/daily?days=30`);
+    const res  = await fetch(`${API}/api/revenue/daily?days=90`);
     const data = await res.json();
     renderDailyRevenue(data.daily_revenue || []);
   } catch {
-    list.innerHTML = '<div class="history-empty"><span>⚠️</span>Loi tai du lieu.</div>';
+    list.innerHTML = '<div class="history-empty"><span>⚠️</span>Lỗi tải dữ liệu.</div>';
   }
 }
 
 function renderDailyRevenue(items) {
   const list = document.getElementById('historyList');
-  if (!items.length) {
-    list.innerHTML = '<div class="history-empty"><span>📅</span>Chua co du lieu doanh thu.</div>';
+  if (!items || !items.length) {
+    list.innerHTML = '<div class="history-empty"><span>📅</span>Chưa có dữ liệu doanh thu.</div>';
     return;
   }
-  list.innerHTML = items.map(d => {
-    const rev   = fmtVND(d.revenue || 0);
-    const count = d.count_exit || 0;
-    const date  = d.date || '';
-    // Format date dd/MM/yyyy
-    let dateLabel = date;
+
+  // Tính tổng doanh thu tất cả ngày để vẽ thanh tỷ lệ
+  const maxRev = Math.max(...items.map(d => d.revenue || 0), 1);
+  const totalAll = items.reduce((s, d) => s + (d.revenue || 0), 0);
+
+  // Header tổng
+  const headerHtml = `
+    <div style="
+      background:linear-gradient(135deg,rgba(0,212,255,0.12),rgba(99,102,241,0.12));
+      border:1px solid rgba(0,212,255,0.2);
+      border-radius:12px; padding:12px 14px; margin-bottom:10px;
+      display:flex; justify-content:space-between; align-items:center;
+    ">
+      <div>
+        <div style="font-size:11px;color:var(--text-2);margin-bottom:2px">📊 Tổng doanh thu (${items.length} ngày)</div>
+        <div style="font-size:16px;font-weight:700;color:var(--accent)">${fmtVND(totalAll)}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:11px;color:var(--text-2);margin-bottom:2px">Tổng lượt xe ra</div>
+        <div style="font-size:16px;font-weight:700;color:var(--success)">${items.reduce((s,d) => s + (d.count_exit||0), 0)} lượt</div>
+      </div>
+    </div>
+  `;
+
+  const rowsHtml = items.map(d => {
+    const rev      = d.revenue || 0;
+    const count    = d.count_exit || 0;
+    const dateStr  = d.date || '';
+    const pct      = Math.round((rev / maxRev) * 100);
+
+    // Format date: YYYY-MM-DD → dd/MM/yyyy (Thứ X)
+    let dateLabel = dateStr;
+    let dayOfWeek = '';
     try {
-      const parts = date.split('-');
-      dateLabel = `${parts[2]}/${parts[1]}/${parts[0]}`;
+      const [y, m, day] = dateStr.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, day);
+      dateLabel = `${String(day).padStart(2,'0')}/${String(m).padStart(2,'0')}/${y}`;
+      const days = ['CN','T2','T3','T4','T5','T6','T7'];
+      dayOfWeek = days[dateObj.getDay()];
     } catch {}
+
+    // Màu bar tùy doanh thu
+    const barColor = pct >= 80
+      ? 'linear-gradient(90deg,var(--success),var(--accent))'
+      : pct >= 40
+        ? 'linear-gradient(90deg,var(--warning),var(--accent))'
+        : 'linear-gradient(90deg,rgba(0,212,255,0.6),var(--accent))';
+
     return `
-      <div class="history-item" style="grid-template-columns:1fr auto; border-left:3px solid var(--accent)">
-        <div>
-          <div class="hi-plate" style="font-size:14px">📅 ${dateLabel}</div>
-          <div class="hi-time">${count} luot xe ra</div>
+      <div class="history-item" style="border-left:3px solid var(--accent); flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <div class="hi-plate" style="font-size:14px">
+              <span style="
+                background:rgba(0,212,255,0.1); border:1px solid rgba(0,212,255,0.25);
+                border-radius:6px; padding:2px 8px; font-size:11px; margin-right:6px; color:var(--accent);
+              ">${dayOfWeek}</span>
+              📅 ${dateLabel}
+            </div>
+            <div class="hi-time">${count} lượt xe ra</div>
+          </div>
+          <div class="hi-fee" style="font-size:15px">${fmtVND(rev)}</div>
         </div>
-        <div>
-          <div class="hi-fee">${rev}</div>
+        <div style="background:var(--bg-card-2); border-radius:4px; height:5px; overflow:hidden;">
+          <div style="height:100%; width:${pct}%; background:${barColor}; border-radius:4px; transition:width .6s;"></div>
         </div>
-      </div>`;
+      </div>
+    `;
   }).join('');
+
+  list.innerHTML = headerHtml + rowsHtml;
 }
 
+// ── Xóa toàn bộ lịch sử ──────────────────────────
 async function clearHistory() {
-  if (!confirm('Xac nhan xoa TOAN BO lich su xe?\nHanh dong nay khong the hoan tac!')) return;
+  if (!confirm('Xác nhận xóa TOÀN BỘ lịch sử xe?\nHành động này không thể hoàn tác!')) return;
   try {
     const res  = await fetch(`${API}/api/history`, { method: 'DELETE' });
     const data = await res.json();
     if (data.success) {
-      showToast(`Da xoa ${data.deleted} ban ghi lich su.`, 'success');
+      showToast(`Đã xóa ${data.deleted} bản ghi lịch sử.`, 'success');
       await refreshAll();
     }
   } catch (e) {
-    showToast('Loi khi xoa lich su: ' + e.message, 'error');
+    showToast('Lỗi khi xóa lịch sử: ' + e.message, 'error');
   }
 }
-
 
 // ══════════════════════════════════════════════════
 // TOAST
