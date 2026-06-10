@@ -56,59 +56,72 @@
 <!-- Main Layout -->
 <main class="main-layout">
 
-  <!-- COT 1: CAMERA -->
+  <!-- COT 1: ESP32-CAM STATUS -->
   <div class="col-camera">
-    <div class="card">
+
+    <!-- ESP32 Status Card -->
+    <div class="card" style="margin-bottom:20px">
       <div class="card-header">
-        <div class="card-title">&#x1F4F7; Camera Nhan Dien</div>
-        <div id="autoScanBadge" class="badge badge-blue" style="display:none">&#x26A1; Auto Scan 5s</div>
+        <div class="card-title">&#x1F4F7; ESP32-CAM</div>
+        <div id="esp32Badge" class="badge badge-blue">&#x23F3; Cho du lieu...</div>
       </div>
       <div class="card-body">
 
-        <!-- Camera feed -->
-        <div class="camera-wrap">
-          <video id="videoFeed" autoplay muted playsinline></video>
-          <div class="camera-overlay" id="scanOverlay">
-            <div class="scan-frame">
-              <div class="scan-corner tl"></div>
-              <div class="scan-corner tr"></div>
-              <div class="scan-corner bl"></div>
-              <div class="scan-corner br"></div>
-            </div>
+        <!-- Live stream từ ESP32-CAM -->
+        <div style="position:relative; background:#000; border-radius:10px; overflow:hidden; margin-bottom:10px;">
+          <img id="esp32Stream"
+               src=""
+               alt="ESP32-CAM Stream"
+               style="width:100%; display:none; border-radius:10px;"
+               onerror="this.style.display='none'; document.getElementById('streamPlaceholder').style.display='flex';" />
+          <!-- Placeholder khi chưa có stream -->
+          <div id="streamPlaceholder" style="
+            display:flex; flex-direction:column; align-items:center; justify-content:center;
+            height:160px; color:var(--text-2); gap:8px;">
+            <div style="font-size:40px; filter:drop-shadow(0 0 10px rgba(0,212,255,0.4))">&#x1F4F7;</div>
+            <div style="font-size:12px" id="streamStatusText">Dang tim ESP32-CAM...</div>
           </div>
-          <div class="camera-badge" id="cameraBadge">&#x1F534; LIVE</div>
+          <!-- Badge LIVE -->
+          <div id="streamLiveBadge" style="
+            display:none; position:absolute; top:8px; left:8px;
+            background:rgba(255,50,50,0.85); color:#fff; font-size:11px;
+            font-weight:700; padding:3px 8px; border-radius:20px; letter-spacing:1px;">
+            &#x1F534; LIVE
+          </div>
         </div>
 
-        <!-- Controls -->
-        <div class="cam-controls" style="margin-top:14px">
-          <button class="btn btn-primary btn-full" id="btnCapture" onclick="captureAndSend()" disabled>
-            &#x1F4F8; Quet Bien So
-          </button>
-
-          <!-- Vehicle type -->
-          <div style="grid-column:1/-1; display:flex; gap:8px; align-items:center; margin-top:8px">
-            <span style="font-size:12px; color:var(--text-2); white-space:nowrap">Loai xe:</span>
-            <select id="vehicleType" style="flex:1; background:var(--bg-card-2); border:1px solid var(--border); color:var(--text-1); border-radius:8px; padding:8px 12px; font-family:inherit; font-size:13px; outline:none;">
-              <option value="motorbike">&#x1F6F5;&#xFE0F; Xe may (5.000 &#8363;/luot)</option>
-              <option value="car">&#x1F697; O to (10.000 &#8363;/luot)</option>
-            </select>
+        <!-- Live stats from last scan -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:4px;">
+          <div style="background:var(--bg-card-2); border-radius:10px; padding:12px; text-align:center;">
+            <div style="font-size:22px; font-weight:700; color:var(--accent)" id="esp32ScanCount">0</div>
+            <div style="font-size:11px; color:var(--text-2)">Luot quet hom nay</div>
           </div>
-
-          <!-- Auto scan toggle -->
-          <div style="grid-column:1/-1; margin-top:4px;">
-            <button onclick="toggleAutoScan()" style="
-              width:100%; padding:8px; border-radius:8px; font-size:12px;
-              background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.2);
-              color:var(--accent); cursor:pointer; font-family:inherit; font-weight:600;
-              transition:all .2s;
-            " onmouseover="this.style.background='rgba(0,212,255,0.15)'" onmouseout="this.style.background='rgba(0,212,255,0.08)'">
-              &#x23F1; Bat/Tat Tu Dong Quet
-            </button>
+          <div style="background:var(--bg-card-2); border-radius:10px; padding:12px; text-align:center;">
+            <div style="font-size:22px; font-weight:700; color:var(--success)" id="esp32LastPlate">---</div>
+            <div style="font-size:11px; color:var(--text-2)">Bien so cuoi</div>
           </div>
         </div>
 
       </div>
     </div>
+
+    <!-- Loai xe config -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#x2699;&#xFE0F; Cai dat mac dinh</div>
+      </div>
+      <div class="card-body">
+        <div style="font-size:12px; color:var(--text-2); margin-bottom:8px">
+          Loai xe mac dinh khi ESP32 khong gui kem:
+        </div>
+        <select id="vehicleType" style="width:100%; background:var(--bg-card-2); border:1px solid var(--border);
+          color:var(--text-1); border-radius:8px; padding:10px 12px; font-family:inherit; font-size:13px; outline:none;">
+          <option value="motorbike">&#x1F6F5;&#xFE0F; Xe may (5.000 &#8363;/luot)</option>
+          <option value="car">&#x1F697; O to (10.000 &#8363;/luot)</option>
+        </select>
+      </div>
+    </div>
+
   </div>
 
   <!-- COT 2: KET QUA + CONG -->
@@ -146,7 +159,7 @@
         <div class="result-box" id="resultBox">
           <div class="result-placeholder">
             <span>&#x1F4F7;</span>
-            Dang cho quet bien so tu dong...
+            Dang cho ESP32-CAM quet bien so...
           </div>
         </div>
 

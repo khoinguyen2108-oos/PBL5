@@ -61,14 +61,14 @@ logger = logging.getLogger(__name__)
 
 # ── Cấu hình ──────────────────────────────────────────────────
 RESIZE_WIDTH       = 800       # px – resize trước khi detect
-MIN_PLATE_AREA     = 800       # px² – diện tích tối thiểu biển số (nới lỏng)
+MIN_PLATE_AREA     = 500       # px² – diện tích tối thiểu biển số (nới lỏng)
 MAX_PLATE_AREA     = 120000    # px² – diện tích tối đa
-ASPECT_RATIO_MIN   = 1.2       # nới lỏng hơn
-ASPECT_RATIO_MAX   = 8.0
-OCR_MIN_CONFIDENCE = 0.25      # ngưỡng confidence EasyOCR (nới lỏng để bắt được nhiều hơn)
+ASPECT_RATIO_MIN   = 1.0       # nới lỏng tỷ lệ
+ASPECT_RATIO_MAX   = 10.0
+OCR_MIN_CONFIDENCE = 0.15      # nới lỏng để bắt nhiều kết quả hơn
 VOTE_BUFFER_SIZE   = 5
-MIN_PLATE_CHARS    = 5         # nới lỏng: cho phép biển số ngắn hơn trong quá trình xử lý
-YOLO_CONF          = 0.25      # ngưỡng confidence YOLO
+MIN_PLATE_CHARS    = 6         # tối thiểu 6 ký tự alphanumeric
+YOLO_CONF          = 0.20      # ngưỡng confidence YOLO (hạ xuống)
 YOLO_IOU           = 0.45      # ngưỡng IoU NMS của YOLO
 
 # Đường dẫn model – đặt cạnh file này
@@ -89,15 +89,15 @@ OCR_CORRECTION = {
 }
 
 # Regex biển số VN – hỗ trợ 3 dạng:
-#   Dạng cũ  : 51A-12345   (2 số + 1-2 chữ + 4-5 số)
+#   Dạng cũ  : 51A-12345   (2 số + 1 chữ + 4-5 số)
 #   Dạng mới : 51A1-2345   (2 số + 1 chữ + 1 số series + 4 số)
-#   Dạng mới : 51AB1-234   (2 số + 2 chữ + 1 số + 3-4 số)
+# Tổng ký tự alphanumeric: 7-9
 VN_PLATE_PATTERN = re.compile(
     r'^(\d{2})'           # Tỉnh/thành (2 số)
-    r'([A-HK-Z]{1,2})'   # Ký tự loại xe (1-2 chữ)
+    r'([A-HK-Z]{1,2})'   # Ký tự loại xe (1-2 chữ, không có I O)
     r'(\d{1})?'          # Số series (dạng mới, tùy chọn)
     r'[-. ]?'            # Dấu phân cách (tùy chọn)
-    r'(\d{3,5})$'        # Số thứ tự (3-5 số, linh hoạt hơn)
+    r'(\d{4,5})$'        # Số thứ tự: đúng 4 hoặc 5 chữ số
 )
 
 # COCO class IDs liên quan đến xe (dùng khi fallback sang yolov8n COCO)
@@ -408,15 +408,11 @@ def ocr_plate(plate_img):
 def normalize_vn_plate(raw: str) -> Tuple[str, bool]:
     """
     Chuẩn hóa biển số VN từ kết quả OCR thô.
-
-    Bước:
-      1. Loại bỏ ký tự đặc biệt, chỉ giữ chữ và số
-      2. Sửa lỗi OCR nhầm ký tự (bảng OCR_CORRECTION)
-      3. Định dạng lại: XX[A-Z]-XXXXX
-      4. Kiểm tra regex VN_PLATE_PATTERN
+    Trả về (plate_string, is_valid).
+    is_valid=True nếu khớp đúng định dạng biển số VN.
     """
     cleaned = re.sub(r'[^A-Z0-9.\-]', '', raw.upper())
-    if len(cleaned) < 5:
+    if len(cleaned) < 4:
         return cleaned, False
 
     # Loại bỏ dấu gạch ngang/chấm để xử lý
@@ -427,29 +423,33 @@ def normalize_vn_plate(raw: str) -> Tuple[str, bool]:
         fixed_prefix = "".join(OCR_CORRECTION.get(ch, ch) for ch in no_sep[:2])
         no_sep = fixed_prefix + no_sep[2:]
 
-    # Thử khớp cấu trúc biển số VN từ chuỗi đã làm sạch:
-    #   m = 2 số + 1-2 chữ + (1 số series tùy chọn) + 3-5 số
+    # Kiểm tra độ dài alphanumeric phải >= MIN_PLATE_CHARS
+    alpha_len = len(re.sub(r'[^A-Z0-9]', '', no_sep))
+    if alpha_len < MIN_PLATE_CHARS:
+        return no_sep, False
+
+    # Thử khớp cấu trúc biển số VN:
+    #   2 số tỉnh + 1-2 chữ loại xe + (1 số series) + 4-5 số thứ tự
     m = re.match(
         r'^(\d{2})'         # 2 số tỉnh
         r'([A-HK-Z]{1,2})'  # 1-2 chữ loại xe
         r'(\d{1})?'         # 1 số series (dạng mới, tùy chọn)
-        r'(\d{3,5})$',      # 3-5 số thứ tự
+        r'(\d{4,5})$',      # 4-5 số thứ tự (bắt buộc)
         no_sep
     )
 
     if m:
-        tinh   = m.group(1)               # vd: 99
-        loai   = m.group(2)               # vd: E
-        series = m.group(3) or ''         # vd: 1  (có hoặc không)
-        stt    = m.group(4)               # vd: 2268
-        # Định dạng chuẩn: 99E1-2268 hoặc 51A-12345
+        tinh   = m.group(1)
+        loai   = m.group(2)
+        series = m.group(3) or ''
+        stt    = m.group(4)
         if series:
             normalized = f"{tinh}{loai}{series}-{stt}"
         else:
             normalized = f"{tinh}{loai}-{stt}"
         return normalized, True
 
-    # Không khớp cấu trúc chuẩn → trả về chuỗi đã làm sạch + is_valid=False
+    # Không khớp định dạng chuẩn → trả về False nhưng vẫn giữ chuỗi
     normalized = re.sub(r'[-. ]+', '-', cleaned)
     return normalized, False
 
@@ -483,57 +483,6 @@ class PlateVoter:
 
     def reset(self):
         self.buffer.clear()
-
-
-def _ocr_full_image(img_bgr: np.ndarray) -> List[Tuple[str, float]]:
-    """
-    Chạy PaddleOCR trực tiếp trên toàn bộ ảnh (fallback cuối cùng).
-    Dùng khi YOLO và Contour đều không tìm ra vùng biển số.
-    Lọc kết quả theo pattern biển số VN.
-    """
-    reader = _get_ocr()
-    if reader is None:
-        return []
-
-    try:
-        # ── PaddleOCR toàn ảnh ────────────────────────────────
-        result = reader.ocr(img_bgr, cls=True)
-        hits = []
-        if result and result[0]:
-            for line in result[0]:
-                text = line[1][0].upper().strip()
-                conf = float(line[1][1])
-                if conf < OCR_MIN_CONFIDENCE or not text:
-                    continue
-                filtered = re.sub(r'[^A-Z0-9.\-]', '', text)
-                if len(re.sub(r'[^A-Z0-9]', '', filtered)) >= 5:
-                    hits.append((filtered, conf))
-        return hits
-    except AttributeError:
-        # ── EasyOCR fallback ───────────────────────────────────
-        allowlist = "ABCDEFGHKLMNPRSTUVXYZ0123456789-."
-        try:
-            results = reader.readtext(
-                img_bgr,
-                allowlist=allowlist,
-                detail=1,
-                paragraph=False,
-                min_size=8,
-            )
-        except Exception as exc:
-            logger.warning(f"EasyOCR toàn ảnh lỗi: {exc}")
-            return []
-        hits = []
-        for (bbox_pts, text, conf) in results:
-            text = text.upper().strip()
-            if conf < OCR_MIN_CONFIDENCE or not text:
-                continue
-            if len(re.sub(r'[^A-Z0-9]', '', text)) >= 5:
-                hits.append((text, conf))
-        return hits
-    except Exception as exc:
-        logger.warning(f"OCR toàn ảnh lỗi: {exc}")
-        return []
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -594,6 +543,9 @@ def recognize(source, cascade_path: str = "") -> RecognitionResult:
         avg_conf = sum(c for _, c in ocr_hits) / len(ocr_hits)
         plate_num, is_valid = normalize_vn_plate(raw_text)
 
+        # Log để debug - thấy OCR đọc được gì từ ảnh ESP32
+        logger.info(f"[OCR] raw='{raw_text}' → plate='{plate_num}' valid={is_valid} conf={avg_conf:.2f}")
+
         if not plate_num or len(re.sub(r'[^A-Z0-9]', '', plate_num)) < MIN_PLATE_CHARS:
             continue
 
@@ -609,30 +561,9 @@ def recognize(source, cascade_path: str = "") -> RecognitionResult:
             method          = method,
         ))
 
-    # ── Tầng 3: Fallback OCR toàn ảnh ────────────────────────
-    # Kích hoạt khi không có vùng detect được HOẶC vùng detect không cho ra kết quả
-    if not results:
-        logger.info("Không detect được vùng biển số → fallback OCR toàn ảnh...")
-        full_hits = _ocr_full_image(img_small)
-        logger.info(f"OCR toàn ảnh: {full_hits}")
-
-        if full_hits:
-            raw_text = " ".join(t for t, _ in full_hits)
-            avg_conf = sum(c for _, c in full_hits) / len(full_hits)
-            plate_num, is_valid = normalize_vn_plate(raw_text)
-
-            if plate_num and len(re.sub(r'[^A-Z0-9]', '', plate_num)) >= MIN_PLATE_CHARS:
-                results.append(PlateResult(
-                    plate_number    = plate_num,
-                    confidence      = round(avg_conf * 0.5, 4),  # confidence nhân 0.5 vì không có detect vùng
-                    raw_ocr         = raw_text,
-                    is_valid_format = is_valid,
-                    bbox            = (0, 0, w_orig, h_orig),
-                    method          = 'full_image_ocr',
-                ))
-
-    # Sắp xếp: ưu tiên is_valid và confidence cao
+    # Ưu tiên is_valid=True trước, rồi mới đến is_valid=False
     results.sort(key=lambda p: (p.is_valid_format, p.confidence), reverse=True)
+
 
     elapsed = (time.time() - t0) * 1000
     logger.info(f"Pipeline xong: {len(results)} biển số, {elapsed:.0f}ms")

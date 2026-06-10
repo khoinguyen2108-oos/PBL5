@@ -605,3 +605,47 @@ body::before {
   border-radius: 50px; padding: 2px 10px;
   font-size: 12px; font-weight: 700;
 }
+
+/* ── Exit Notification (xe ra bãi) ───────────────── */
+.toast.exit-notify {
+  background: linear-gradient(135deg, rgba(255,179,0,0.15), rgba(255,82,82,0.1));
+  border: 2px solid var(--warning);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  min-width: 280px; max-width: 340px;
+  box-shadow: 0 8px 32px rgba(255,179,0,0.3), var(--shadow);
+  flex-direction: column;
+  gap: 8px;
+  animation: exit-notify-in .4s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes exit-notify-in {
+  from { transform: translateX(40px) scale(.9); opacity: 0; }
+  to   { transform: translateX(0)    scale(1);  opacity: 1; }
+}
+.exit-notify-header {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 700;
+  color: var(--warning); letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.exit-notify-plate {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 24px; font-weight: 800;
+  color: var(--text-1);
+  background: rgba(255,179,0,0.1);
+  border: 1px solid rgba(255,179,0,0.3);
+  border-radius: 8px; padding: 6px 12px;
+  text-align: center; letter-spacing: 3px;
+  text-shadow: 0 0 12px rgba(255,179,0,0.4);
+}
+.exit-notify-rows {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.exit-notify-row {
+  display: flex; justify-content: space-between;
+  font-size: 12px; color: var(--text-2); padding: 2px 0;
+}
+.exit-notify-row.fee {
+  font-size: 14px; font-weight: 700; color: var(--success);
+  border-top: 1px solid rgba(255,255,255,0.08); padding-top: 6px; margin-top: 2px;
+}
